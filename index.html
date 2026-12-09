@@ -85,23 +85,19 @@
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Full Name *</label>
                                 <input type="text" id="req-name" required placeholder="e.g., Ahmad Zulkifli" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
                             </div>
-                            <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email Address *</label>
-                                <input type="email" id="req-email" required placeholder="ahmad@department.gov.my" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
-                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Department / Organization</label>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Estate Name</label>
                                 <input type="text" id="req-org" placeholder="e.g., Urban Planning Unit" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Priority Level</label>
                                 <select id="req-priority" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
-                                    <option value="Normal">Normal (3-5 Working Days)</option>
-                                    <option value="High">High (1-2 Working Days)</option>
-                                    <option value="Urgent">Urgent (Same Day / Emergency)</option>
+                                    <option value="Normal"</option>
+                                    <option value="Low"</option>
+                                    <option value="Urgent"</option>
                                 </select>
                             </div>
                         </div>
@@ -111,38 +107,33 @@
                             <div>
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">GIS Data / Layer Type *</label>
                                 <select id="req-datatype" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
-                                    <option value="Cadastral / Land Parcels">Cadastral / Land Parcels</option>
-                                    <option value="Topography & Elevation (DEM/LiDAR)">Topography & Elevation (DEM/LiDAR)</option>
+                                    <option value="GIS Data">GIS Data</option>
+                                    <option value="Map">Map</option>
+                                    <option value="QField">QField</option>
+                                    <option value="Report">Report</option>
                                     <option value="Satellite / Drone Orthophoto">Satellite / Drone Orthophoto</option>
-                                    <option value="Infrastructure & Utilities">Infrastructure & Utilities</option>
-                                    <option value="Zoning & Land Use">Zoning & Land Use</option>
-                                    <option value="Environmental / Flood Risk">Environmental / Flood Risk</option>
-                                    <option value="Custom Map Production">Custom Map Production (PDF/Print)</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Preferred Output Format *</label>
                                 <select id="req-format" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
-                                    <option value="Shapefile (.shp)">ESRI Shapefile (.shp)</option>
-                                    <option value="GeoJSON (.geojson)">GeoJSON (.geojson)</option>
-                                    <option value="File Geodatabase (.gdb)">File Geodatabase (.gdb)</option>
-                                    <option value="GeoTIFF (.tif)">GeoTIFF Raster (.tif)</option>
+                                    <option value="Shapefile (.shp)">Shapefile (.shp)</option>
+                                    <option value="Excel">Excel</option>
+                                    <option value="PDF">PDF (.pdf)</option>
+                                    <option value="Image)">Image(.tif)</option>
                                     <option value="KML / KMZ">Google Earth (.kmz)</option>
-                                    <option value="High-Res PDF Map">High-Res Map Layout (.pdf)</option>
                                 </select>
                             </div>
                         </div>
 
-                        <!-- Study Area / Location Name -->
+                        <!-- Requested Data or Information -->
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Study Area / Location Name *</label>
-                            <input type="text" id="req-area" required placeholder="e.g., Mukim Kuala Kuantan, District of Kuantan, Pahang" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
-                        </div>
-
-                        <!-- Description -->
+                            <input type="text" 
+                        <!-- Purpose of Request (Optional) -->
                         <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Project Details & Coordinate System (CRS) *</label>
-                            <textarea id="req-desc" rows="4" required placeholder="Describe the required layers, attributes, or CRS (e.g., GDM2000 / RSO Peninsular, WGS84)..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"></textarea>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                            <textarea id="req-desc" rows="4" 
                         </div>
 
                         <!-- Submit Button -->
@@ -208,11 +199,11 @@
                 <form id="admin-login-form" class="space-y-4">
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Admin Email</label>
-                        <input type="email" id="admin-email" required value="admin@geodesk.io" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
+                        <input type="Username" id="admin-username" required value="Atika Aziz" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Admin Passcode</label>
-                        <input type="password" id="admin-passcode" required value="admin123" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
+                        <input type="password" id="admin-passcode" required value="Jungkook97" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
                         <p class="text-[11px] text-slate-400 mt-1">Default demo passcode: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">admin123</code></p>
                     </div>
                     <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2">
