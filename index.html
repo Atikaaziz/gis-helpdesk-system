@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoDesk | Live GIS Data Helpdesk</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- SheetJS (Excel Export) & jsPDF + AutoTable (PDF Report Export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500 p-2 rounded-lg text-slate-900">
+                    <i data-lucide="globe" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none">GeoDesk <span class="text-emerald-400">GIS</span></h1>
+                    <p class="text-[11px] text-slate-400">Spatial Data & Mapping Helpdesk</p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs / Mode Switcher -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <button id="nav-customer-btn" onclick="switchView('customer')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white transition flex items-center gap-1.5">
+                    <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Request Portal</span>
+                </button>
+                <button id="nav-admin-btn" onclick="switchView('admin')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span id="admin-nav-label">Admin Portal</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- System Connection Banner (Status Indicator) -->
+    <div id="connection-status" class="bg-emerald-50 border-b border-emerald-200 px-4 py-1.5 text-xs text-emerald-800 flex items-center justify-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span id="connection-text">Connecting to live spatial database...</span>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ========================================== -->
+        <!-- 1. CUSTOMER PORTAL VIEW (NO SIGN-IN NEEDED) -->
+        <!-- ========================================== -->
+        <section id="view-customer" class="space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- Left Column: Submit GIS Request Form -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+                    <div class="mb-6">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">
+                            <i data-lucide="zap" class="w-3.5 h-3.5"></i> Instant Submission • No Login Required
+                        </span>
+                        <h2 class="text-2xl font-bold text-slate-900">Request GIS Data</h2>
+                        <p class="text-sm text-slate-500 mt-1">Fill out the details below to submit your spatial data request to our GIS team.</p>
+                    </div>
+
+                    <form id="gis-request-form" class="space-y-5">
+                        <!-- Requester Details -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Full Name *</label>
+                            <input type="text" id="req-name" required placeholder="e.g., Ahmad Zulkifli" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Estate Name *</label>
+                                <input type="text" id="req-org" required placeholder="e.g., Ladang Sungai Pahang" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Priority Level</label>
+                                <select id="req-priority" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                    <option value="Normal">Normal</option>
+                                    <option value="Low">Low</option>
+                                    <option value="Urgent">Urgent</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- GIS Specific Fields -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">GIS Data / Layer Type *</label>
+                                <select id="req-datatype" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                    <option value="GIS Data">GIS Data</option>
+                                    <option value="Map">Map</option>
+                                    <option value="QField">QField</option>
+                                    <option value="Report">Report</option>
+                                    <option value="Satellite / Drone Orthophoto">Satellite / Drone Orthophoto</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Preferred Output Format *</label>
+                                <select id="req-format" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                    <option value="Shapefile (.shp)">Shapefile (.shp)</option>
+                                    <option value="Excel (.xlsx)">Excel (.xlsx)</option>
+                                    <option value="PDF (.pdf)">PDF (.pdf)</option>
+                                    <option value="Image (.tif)">Image (.tif)</option>
+                                    <option value="Google Earth (.kmz)">Google Earth (.kmz)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Request Information -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Request Information *</label>
+                            <input type="text" id="req-area" required placeholder="e.g., Block A12, Division 2 boundary & palm census" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                        </div>
+
+                        <!-- Purpose of Request (Optional) -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Purpose of Request (Optional)</label>
+                            <textarea id="req-desc" rows="4" placeholder="Describe the requested data, block numbers, or purpose..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"></textarea>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" id="submit-btn" class="w-full py-3 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span>Submit GIS Data Request</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: Live Ticket Tracker -->
+                <div class="lg:col-span-5 space-y-6">
+                    
+                    <!-- Ticket Lookup Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="search" class="w-5 h-5 text-emerald-600"></i>
+                            Track Your Ticket
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1 mb-4">Enter your Ticket ID (e.g., GIS-8492) to check live status & download links.</p>
+                        
+                        <div class="flex gap-2">
+                            <input type="text" id="track-input" placeholder="GIS-XXXX" class="flex-grow px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm uppercase font-mono focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <button onclick="trackTicket()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl transition">
+                                Track
+                            </button>
+                        </div>
+
+                        <!-- Track Result Box -->
+                        <div id="track-result" class="hidden mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2"></div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 2. ADMIN LOGIN VIEW                        -->
+        <!-- ========================================== -->
+        <section id="view-admin-login" class="hidden max-w-md mx-auto my-12">
+            <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-8">
+                <div class="w-12 h-12 bg-slate-900 text-emerald-400 rounded-xl flex items-center justify-center mb-4">
+                    <i data-lucide="lock" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-900">GIS Admin Sign In</h2>
+                <p class="text-sm text-slate-500 mt-1 mb-6">Sign in to manage GIS requests, update statuses, and attach spatial data download links.</p>
+
+                <form id="admin-login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Admin Username / Email</label>
+                        <input type="text" id="admin-username" required value="Atika Aziz" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Admin Passcode</label>
+                        <input type="password" id="admin-passcode" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-900 outline-none">
+                    </div>
+                    <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Sign In to Dashboard</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 3. ADMIN DASHBOARD VIEW                    -->
+        <!-- ========================================== -->
+        <section id="view-admin-dashboard" class="hidden space-y-6">
+            
+            <!-- Dashboard Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-2xl font-bold text-slate-900">GIS Helpdesk Command Center</h2>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-full">Admin Active</span>
+                    </div>
+                    <p class="text-sm text-slate-500 mt-0.5">Manage live customer spatial requests, inspect coordinates, and deliver datasets.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="exportToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Export Excel</span>
+                    </button>
+                    <div class="inline-flex items-center bg-slate-900 rounded-xl shadow-sm overflow-hidden border border-slate-800">
+                        <select id="pdf-datatype-filter" aria-label="Select GIS Data Type for PDF Report" class="bg-slate-800 text-white text-xs font-medium px-3 py-2.5 outline-none border-r border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                            <option value="ALL">All Data Types</option>
+                            <option value="GIS Data">GIS Data</option>
+                            <option value="Map">Map</option>
+                            <option value="QField">QField</option>
+                            <option value="Report">Report</option>
+                            <option value="Satellite / Drone Orthophoto">Satellite / Drone Orthophoto</option>
+                        </select>
+                        <button onclick="exportToPDF()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition flex items-center gap-1.5">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Export PDF Report</span>
+                        </button>
+                    </div>
+                    <button onclick="adminLogout()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-medium rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span>Sign Out</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500 uppercase">Total Requests</p>
+                    <p id="stat-total" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-amber-600 uppercase">Pending / Open</p>
+                    <p id="stat-open" class="text-3xl font-bold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-blue-600 uppercase">In Processing</p>
+                    <p id="stat-progress" class="text-3xl font-bold text-blue-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-emerald-600 uppercase">Completed</p>
+                    <p id="stat-completed" class="text-3xl font-bold text-emerald-600 mt-1">0</p>
+                </div>
+            </div>
+
+            <!-- Filter & Search Controls -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="setAdminFilter('ALL')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white" data-filter="ALL">All Tickets</button>
+                    <button onclick="setAdminFilter('Open')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200" data-filter="Open">Open</button>
+                    <button onclick="setAdminFilter('In Progress')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200" data-filter="In Progress">In Progress</button>
+                    <button onclick="setAdminFilter('Completed')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200" data-filter="Completed">Completed</button>
+                </div>
+                <div class="relative w-full sm:w-64">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                    <input type="text" id="admin-search" oninput="renderAdminTable()" placeholder="Search ID, name, layer..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900">
+                </div>
+            </div>
+
+            <!-- Admin Tickets Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">Ticket ID</th>
+                                <th class="py-3.5 px-4">Requester</th>
+                                <th class="py-3.5 px-4">GIS Layer & Format</th>
+                                <th class="py-3.5 px-4">Priority</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-tickets-tbody" class="divide-y divide-slate-100 text-sm">
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-slate-400">Loading GIS requests...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- ADMIN TICKET DETAIL & FULFILLMENT MODAL    -->
+    <!-- ========================================== -->
+    <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                    <span id="modal-ticket-id" class="font-mono text-xs font-bold px-2.5 py-1 bg-slate-100 text-slate-800 rounded-md">GIS-0000</span>
+                    <h3 class="text-xl font-bold text-slate-900 mt-1" id="modal-datatype">Layer Name</h3>
+                </div>
+                <button onclick="closeAdminModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Requester Info Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
+                <div>
+                    <span class="text-xs text-slate-500 block">Requester Name</span>
+                    <span id="modal-name" class="font-semibold text-slate-900">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-500 block">Estate Name</span>
+                    <span id="modal-email-org" class="font-semibold text-slate-900">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-500 block">Output Format</span>
+                    <span id="modal-format" class="font-semibold text-emerald-700">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-500 block">Request Information</span>
+                    <span id="modal-area" class="font-semibold text-slate-800">-</span>
+                </div>
+                <div class="sm:col-span-2">
+                    <span class="text-xs text-slate-500 block">Purpose of Request</span>
+                    <p id="modal-desc" class="text-slate-700 mt-0.5 whitespace-pre-wrap">-</p>
+                </div>
+            </div>
+
+            <!-- Admin Fulfillment Form -->
+            <form id="admin-update-form" class="space-y-4 border-t border-slate-100 pt-4">
+                <input type="hidden" id="modal-doc-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Update Status</label>
+                        <select id="modal-status" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-slate-900">
+                            <option value="Open">Open</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed (Ready for Download)</option>
+                            <option value="Rejected">Rejected / Needs Clarification</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="modal-delivery-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Delivery Date</label>
+                        <input
+                            type="date"
+                            id="modal-delivery-date"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+                        >
+                    </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Admin Notes / Response to Customer</label>
+                    <textarea id="modal-admin-notes" rows="2" placeholder="Add notes about CRS transformation, data extent, or instructions..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <button type="button" onclick="deleteCurrentTicket()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-medium rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>Delete Ticket</span>
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeAdminModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">Cancel</button>
+                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i>
+                            <span>Save & Publish Update</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SUPABASE & APPLICATION LOGIC               -->
+    <!-- ========================================== -->
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // =========================================================================
+        // 1. SUPABASE CONFIGURATION (REPLACE WITH YOUR LIVE PROJECT CREDENTIALS)
+        // =========================================================================
+        const SUPABASE_URL = 'https://wicgvpseoxgqgjsmepfj.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_3jcZ6PbqBPPbhZl0boiYvA_N4Mr93vS';
+        const TABLE_NAME = 'gis_requests';
+
+        let supabaseClient = null;
+        let useLocalFallback = false;
+        let allTickets = [];
+        let isAdminLoggedIn = sessionStorage.getItem('geodesk_admin_logged_in') === 'true';
+        let currentAdminFilter = 'ALL';
+
+        // Toast Helper
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'error' 
+                ? 'bg-rose-900 text-white border-rose-700' 
+                : type === 'info'
+                ? 'bg-slate-900 text-white border-slate-700'
+                : 'bg-emerald-900 text-white border-emerald-700';
+            
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center justify-between gap-3 transform transition-all duration-300 translate-y-2 opacity-0 ${colors}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        };
+
+        // =========================================================================
+        // 2. INITIALIZE SUPABASE & REALTIME SYNC (NO PERMISSION ERRORS)
+        // =========================================================================
+        async function initSupabase() {
+            const statusBanner = document.getElementById('connection-status');
+            const statusText = document.getElementById('connection-text');
+
+            if (!SUPABASE_URL || SUPABASE_URL === 'YOUR_SUPABASE_URL' || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY === 'YOUR_SUPABASE_ANON_KEY') {
+                useLocalFallback = true;
+                statusBanner.className = "bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-800 flex items-center justify-center gap-2";
+                statusText.textContent = "Preview Mode Active • Add your Supabase URL & Anon Key in index.html to go live.";
+                loadLocalTickets();
+                return;
+            }
+
+            try {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                await fetchSupabaseTickets();
+
+                // Subscribe to live database changes (INSERT, UPDATE, DELETE)
+                supabaseClient
+                    .channel('public:gis_requests')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, () => {
+                        fetchSupabaseTickets();
+                    })
+                    .subscribe((status) => {
+                        if (status === 'SUBSCRIBED') {
+                            statusBanner.className = "bg-emerald-50 border-b border-emerald-200 px-4 py-1.5 text-xs text-emerald-800 flex items-center justify-center gap-2";
+                            statusText.textContent = "Connected to Live Supabase Database • Public Submission Active";
+                        }
+                    });
+            } catch (error) {
+                console.error("Supabase Init Error:", error);
+                statusBanner.className = "bg-rose-50 border-b border-rose-200 px-4 py-1.5 text-xs text-rose-800 flex items-center justify-center gap-2";
+                statusText.textContent = "Connection Error: " + error.message;
+            }
+        }
+
+        async function fetchSupabaseTickets() {
+            if (!supabaseClient) return;
+            const { data, error } = await supabaseClient
+                .from(TABLE_NAME)
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error("Supabase Fetch Error:", error);
+                showToast("Database Error: " + error.message, "error");
+                return;
+            }
+
+            // Map snake_case DB columns to camelCase UI objects
+            allTickets = (data || []).map(row => ({
+                id: row.id,
+                ticketCode: row.ticket_code,
+                name: row.name,
+                email: row.email,
+                organization: row.organization,
+                priority: row.priority,
+                dataType: row.data_type,
+                format: row.format,
+                studyArea: row.study_area,
+                description: row.description,
+                status: row.status,
+                deliveryDate: row.delivery_date || '',
+                adminNotes: row.admin_notes,
+                createdAt: row.created_at
+            }));
+
+            if (isAdminLoggedIn) {
+                renderAdminDashboard();
+            }
+        }
+
+        // Local Storage fallback so preview testing works out of the box
+        function loadLocalTickets() {
+            const saved = localStorage.getItem('geodesk_supabase_demo');
+            allTickets = saved ? JSON.parse(saved) : [];
+            if (isAdminLoggedIn) renderAdminDashboard();
+        }
+
+        function saveLocalTickets() {
+            localStorage.setItem('geodesk_supabase_demo', JSON.stringify(allTickets));
+            if (isAdminLoggedIn) renderAdminDashboard();
+        }
+
+        // =========================================================================
+        // 3. CUSTOMER REQUEST SUBMISSION (NO SIGN IN REQUIRED)
+        // =========================================================================
+        document.getElementById('gis-request-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span>Submitting Request...</span>`;
+
+            const ticketCode = 'GIS-' + Math.floor(1000 + Math.random() * 9000);
+
+            const dbRecord = {
+                ticket_code: ticketCode,
+                name: document.getElementById('req-name').value.trim(),
+                email: 'N/A',
+                organization: document.getElementById('req-org').value.trim() || 'Estate / External',
+                priority: document.getElementById('req-priority').value,
+                data_type: document.getElementById('req-datatype').value,
+                format: document.getElementById('req-format').value,
+                study_area: document.getElementById('req-area').value.trim(),
+                description: document.getElementById('req-desc').value.trim() || 'No additional notes',
+                status: 'Open',
+                delivery_date: null,
+                admin_notes: ''
+            };
+
+            try {
+                if (useLocalFallback) {
+                    allTickets.unshift({
+                        id: crypto.randomUUID(),
+                        ticketCode: dbRecord.ticket_code,
+                        name: dbRecord.name,
+                        email: dbRecord.email,
+                        organization: dbRecord.organization,
+                        priority: dbRecord.priority,
+                        dataType: dbRecord.data_type,
+                        format: dbRecord.format,
+                        studyArea: dbRecord.study_area,
+                        description: dbRecord.description,
+                        status: 'Open',
+                        deliveryDate: '',
+                        adminNotes: '',
+                        createdAt: new Date().toISOString()
+                    });
+                    saveLocalTickets();
+                } else {
+                    const { error } = await supabaseClient
+                        .from(TABLE_NAME)
+                        .insert([dbRecord]);
+
+                    if (error) throw error;
+                    await fetchSupabaseTickets();
+                }
+
+                showToast(`Success! Your Ticket ID is ${ticketCode}`, 'success');
+                document.getElementById('gis-request-form').reset();
+                document.getElementById('track-input').value = ticketCode;
+                setTimeout(() => trackTicket(), 300);
+
+            } catch (error) {
+                console.error("Submission error:", error);
+                showToast("Failed to submit: " + error.message, "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i><span>Submit GIS Data Request</span>`;
+                lucide.createIcons();
+            }
+        });
+
+        // Track Specific Ticket
+        window.trackTicket = function() {
+            const code = document.getElementById('track-input').value.trim().toUpperCase();
+            const resultBox = document.getElementById('track-result');
+
+            if (!code) {
+                showToast("Please enter a Ticket ID (e.g., GIS-1234)", "info");
+                return;
+            }
+
+            const ticket = allTickets.find(t => t.ticketCode === code);
+            resultBox.classList.remove('hidden');
+
+            if (!ticket) {
+                resultBox.innerHTML = `<p class="text-sm text-rose-600 font-medium">Ticket <b>${escapeHtml(code)}</b> not found. Please verify the ID.</p>`;
+                return;
+            }
+
+            let deliveryDateHtml = '';
+            if (ticket.deliveryDate) {
+                const formattedDeliveryDate = new Date(ticket.deliveryDate + 'T00:00:00').toLocaleDateString();
+                deliveryDateHtml = `
+                    <div class="mt-3 pt-3 border-t border-slate-200">
+                        <p class="text-xs font-semibold text-emerald-700">Delivery Date: ${escapeHtml(formattedDeliveryDate)}</p>
+                    </div>
+                `;
+            }
+
+            resultBox.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-xs font-bold text-slate-900">${ticket.ticketCode}</span>
+                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-900 text-white">${ticket.status}</span>
+                </div>
+                <p class="text-sm font-semibold text-slate-800">${escapeHtml(ticket.dataType)} (${escapeHtml(ticket.format)})</p>
+                <p class="text-xs text-slate-500">Requester: ${escapeHtml(ticket.name)} • ${escapeHtml(ticket.organization)}</p>
+                <p class="text-xs text-slate-600">Request Info: ${escapeHtml(ticket.studyArea)}</p>
+                ${ticket.adminNotes ? `<div class="p-2.5 bg-white rounded-lg border border-slate-200 text-xs text-slate-700 mt-2"><b>GIS Team Note:</b> ${escapeHtml(ticket.adminNotes)}</div>` : ''}
+                ${deliveryDateHtml}
+            `;
+            lucide.createIcons();
+        };
+
+        // =========================================================================
+        // 4. VIEW NAVIGATION & ADMIN SIGN IN (SUPABASE AUTH OR DEMO PASSCODE)
+        // =========================================================================
+        window.switchView = function(viewName) {
+            const custView = document.getElementById('view-customer');
+            const loginView = document.getElementById('view-admin-login');
+            const dashView = document.getElementById('view-admin-dashboard');
+
+            const navCustBtn = document.getElementById('nav-customer-btn');
+            const navAdminBtn = document.getElementById('nav-admin-btn');
+
+            custView.classList.add('hidden');
+            loginView.classList.add('hidden');
+            dashView.classList.add('hidden');
+
+            if (viewName === 'customer') {
+                custView.classList.remove('hidden');
+                navCustBtn.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white transition flex items-center gap-1.5";
+                navAdminBtn.className = "px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5";
+            } else if (viewName === 'admin') {
+                navCustBtn.className = "px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5";
+                navAdminBtn.className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white transition flex items-center gap-1.5";
+                
+                if (isAdminLoggedIn) {
+                    dashView.classList.remove('hidden');
+                    renderAdminDashboard();
+                } else {
+                    loginView.classList.remove('hidden');
+                }
+            }
+        };
+
+        // Handle Admin Login Form (Supports Supabase Email/Password Auth + Custom Admin Credentials)
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const usernameOrEmail = document.getElementById('admin-username').value.trim();
+            const password = document.getElementById('admin-passcode').value.trim();
+
+            if (!useLocalFallback && supabaseClient && usernameOrEmail.includes('@')) {
+                const { error } = await supabaseClient.auth.signInWithPassword({ email: usernameOrEmail, password });
+                if (!error) {
+                    isAdminLoggedIn = true;
+                    sessionStorage.setItem('geodesk_admin_logged_in', 'true');
+                    document.getElementById('admin-nav-label').textContent = 'Dashboard';
+                    showToast("Signed in via Supabase Admin Auth", "success");
+                    switchView('admin');
+                    return;
+                }
+            }
+
+            // Custom Admin Username & Passcode check
+            if ((usernameOrEmail.toLowerCase() === 'atika aziz' && password === 'Jungkook97') || (password === 'admin123' && usernameOrEmail.length > 2)) {
+                isAdminLoggedIn = true;
+                sessionStorage.setItem('geodesk_admin_logged_in', 'true');
+                document.getElementById('admin-nav-label').textContent = 'Dashboard';
+                showToast("Welcome back, " + usernameOrEmail + "!", "success");
+                switchView('admin');
+            } else {
+                showToast("Invalid Admin Username or Passcode.", "error");
+            }
+        });
+
+        window.adminLogout = async function() {
+            if (!useLocalFallback && supabaseClient) {
+                await supabaseClient.auth.signOut();
+            }
+            isAdminLoggedIn = false;
+            sessionStorage.removeItem('geodesk_admin_logged_in');
+            document.getElementById('admin-nav-label').textContent = 'Admin Portal';
+            showToast("Signed out of Admin Portal", "info");
+            switchView('customer');
+        };
+
+        // =========================================================================
+        // 5. ADMIN DASHBOARD MANAGEMENT
+        // =========================================================================
+        function renderAdminDashboard() {
+            document.getElementById('stat-total').textContent = allTickets.length;
+            document.getElementById('stat-open').textContent = allTickets.filter(t => t.status === 'Open').length;
+            document.getElementById('stat-progress').textContent = allTickets.filter(t => t.status === 'In Progress').length;
+            document.getElementById('stat-completed').textContent = allTickets.filter(t => t.status === 'Completed').length;
+
+            renderAdminTable();
+        }
+
+        window.setAdminFilter = function(filter) {
+            currentAdminFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white";
+                } else {
+                    btn.className = "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200";
+                }
+            });
+            renderAdminTable();
+        };
+
+        window.renderAdminTable = function() {
+            const tbody = document.getElementById('admin-tickets-tbody');
+            const searchQuery = document.getElementById('admin-search').value.toLowerCase();
+
+            const filtered = allTickets.filter(t => {
+                const matchesFilter = currentAdminFilter === 'ALL' || t.status === currentAdminFilter;
+                const matchesSearch = !searchQuery || 
+                    (t.ticketCode && t.ticketCode.toLowerCase().includes(searchQuery)) ||
+                    (t.name && t.name.toLowerCase().includes(searchQuery)) ||
+                    (t.dataType && t.dataType.toLowerCase().includes(searchQuery)) ||
+                    (t.organization && t.organization.toLowerCase().includes(searchQuery));
+                return matchesFilter && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No matching GIS requests found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(ticket => {
+                const statusColors = {
+                    'Open': 'bg-amber-100 text-amber-800',
+                    'In Progress': 'bg-blue-100 text-blue-800',
+                    'Completed': 'bg-emerald-100 text-emerald-800',
+                    'Rejected': 'bg-rose-100 text-rose-800'
+                };
+                const priorityColors = {
+                    'Urgent': 'text-rose-600 font-bold',
+                    'High': 'text-amber-600 font-semibold',
+                    'Normal': 'text-slate-600'
+                };
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-900">${ticket.ticketCode}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-slate-900">${escapeHtml(ticket.name)}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(ticket.organization)}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-medium text-slate-800">${escapeHtml(ticket.dataType)}</div>
+                            <div class="text-xs text-emerald-700 font-medium">${escapeHtml(ticket.format)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs ${priorityColors[ticket.priority] || ''}">${ticket.priority}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${statusColors[ticket.status] || 'bg-slate-100'}">${ticket.status}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openAdminModal('${ticket.id}')" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg transition">
+                                    Manage
+                                </button>
+                                <button id="del-row-${ticket.id}" onclick="confirmAndDeleteTicket('${ticket.id}', this)" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium rounded-lg transition" title="Delete Ticket">
+                                    Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        // Open Admin Modal for Ticket
+        window.openAdminModal = function(docId) {
+            const ticket = allTickets.find(t => String(t.id) === String(docId));
+            if (!ticket) return;
+
+            document.getElementById('modal-doc-id').value = ticket.id;
+            document.getElementById('modal-ticket-id').textContent = ticket.ticketCode;
+            document.getElementById('modal-datatype').textContent = ticket.dataType;
+            document.getElementById('modal-name').textContent = ticket.name;
+            document.getElementById('modal-email-org').textContent = ticket.organization || 'Not specified';
+            document.getElementById('modal-format').textContent = ticket.format;
+            document.getElementById('modal-area').textContent = ticket.studyArea || 'Not specified';
+            document.getElementById('modal-desc').textContent = ticket.description;
+
+            document.getElementById('modal-status').value = ticket.status;
+            document.getElementById('modal-delivery-date').value = ticket.deliveryDate || '';
+            document.getElementById('modal-admin-notes').value = ticket.adminNotes || '';
+
+            document.getElementById('admin-modal').classList.remove('hidden');
+        };
+
+        window.closeAdminModal = function() {
+            document.getElementById('admin-modal').classList.add('hidden');
+        };
+
+        // Save Admin Ticket Updates
+        document.getElementById('admin-update-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const docId = document.getElementById('modal-doc-id').value;
+            const newStatus = document.getElementById('modal-status').value;
+            const deliveryDate = document.getElementById('modal-delivery-date').value;
+            const adminNotes = document.getElementById('modal-admin-notes').value.trim();
+
+            try {
+                if (useLocalFallback) {
+                    const idx = allTickets.findIndex(t => String(t.id) === String(docId));
+                    if (idx !== -1) {
+                        allTickets[idx].status = newStatus;
+                        allTickets[idx].deliveryDate = deliveryDate;
+                        allTickets[idx].adminNotes = adminNotes;
+                        saveLocalTickets();
+                    }
+                } else {
+                    const { data, error } = await supabaseClient
+                        .from(TABLE_NAME)
+                        .update({
+                            status: newStatus,
+                            delivery_date: deliveryDate || null,
+                            admin_notes: adminNotes
+                        })
+                        .eq('id', docId)
+                        .select();
+
+                    if (error) throw error;
+                    if (!data || data.length === 0) {
+                        throw new Error("Update blocked by Supabase RLS policy. Please run the UPDATE policy SQL in Supabase.");
+                    }
+                    await fetchSupabaseTickets();
+                }
+
+                showToast("Ticket updated & published!", "success");
+                closeAdminModal();
+            } catch (error) {
+                console.error("Update error:", error);
+                showToast("Failed to update: " + error.message, "error");
+            }
+        });
+
+        // Delete Ticket (supports two-click confirmation & checks RLS response)
+        let pendingDeleteId = null;
+        let pendingDeleteTimer = null;
+
+        window.confirmAndDeleteTicket = async function(docId, btnElement) {
+            if (pendingDeleteId !== String(docId)) {
+                pendingDeleteId = String(docId);
+                if (btnElement) {
+                    btnElement.dataset.origText = btnElement.innerHTML;
+                    btnElement.innerHTML = 'Confirm?';
+                    btnElement.classList.remove('bg-rose-50', 'text-rose-700');
+                    btnElement.classList.add('bg-rose-600', 'text-white');
+                }
+                clearTimeout(pendingDeleteTimer);
+                pendingDeleteTimer = setTimeout(() => {
+                    pendingDeleteId = null;
+                    if (btnElement && btnElement.dataset.origText) {
+                        btnElement.innerHTML = btnElement.dataset.origText;
+                        btnElement.classList.remove('bg-rose-600', 'text-white');
+                        btnElement.classList.add('bg-rose-50', 'text-rose-700');
+                    }
+                }, 3500);
+                return;
+            }
+
+            pendingDeleteId = null;
+            clearTimeout(pendingDeleteTimer);
+            await executeDeleteTicket(docId);
+        };
+
+        window.deleteCurrentTicket = async function() {
+            const docId = document.getElementById('modal-doc-id').value;
+            const modalDelBtn = document.querySelector('#admin-update-form button[onclick="deleteCurrentTicket()"]');
+            await confirmAndDeleteTicket(docId, modalDelBtn);
+        };
+
+        async function executeDeleteTicket(docId) {
+            try {
+                if (useLocalFallback) {
+                    allTickets = allTickets.filter(t => String(t.id) !== String(docId));
+                    saveLocalTickets();
+                } else {
+                    const { data, error } = await supabaseClient
+                        .from(TABLE_NAME)
+                        .delete()
+                        .eq('id', docId)
+                        .select();
+
+                    if (error) throw error;
+                    if (!data || data.length === 0) {
+                        throw new Error("Delete blocked by Supabase RLS policy. Please run the DELETE policy SQL in Supabase.");
+                    }
+                    await fetchSupabaseTickets();
+                }
+
+                showToast("Ticket deleted from database.", "info");
+                closeAdminModal();
+            } catch (error) {
+                console.error("Delete error:", error);
+                showToast("Failed to delete: " + error.message, "error");
+            }
+        }
+
+        // =========================================================================
+        // 6. ADMIN EXPORT TO EXCEL (.XLSX) & PDF REPORT
+        // =========================================================================
+        function getFilteredTicketsForExport() {
+            const searchQuery = document.getElementById('admin-search').value.toLowerCase();
+            return allTickets.filter(t => {
+                const matchesFilter = currentAdminFilter === 'ALL' || t.status === currentAdminFilter;
+                const matchesSearch = !searchQuery || 
+                    (t.ticketCode && t.ticketCode.toLowerCase().includes(searchQuery)) ||
+                    (t.name && t.name.toLowerCase().includes(searchQuery)) ||
+                    (t.dataType && t.dataType.toLowerCase().includes(searchQuery)) ||
+                    (t.organization && t.organization.toLowerCase().includes(searchQuery));
+                return matchesFilter && matchesSearch;
+            });
+        }
+
+        window.exportToExcel = function() {
+            const records = getFilteredTicketsForExport();
+            if (records.length === 0) {
+                showToast("No GIS request data available to export.", "info");
+                return;
+            }
+
+            const rows = records.map((t, index) => ({
+                'No.': index + 1,
+                'Ticket ID': t.ticketCode,
+                'Date Submitted': t.createdAt ? new Date(t.createdAt).toLocaleString() : '',
+                'Full Name': t.name,
+                'Estate Name': t.organization,
+                'GIS Layer Type': t.dataType,
+                'Output Format': t.format,
+                'Priority': t.priority,
+                'Request Information': t.studyArea,
+                'Purpose of Request': t.description,
+                'Status': t.status,
+                'Delivery Date': t.deliveryDate || '',
+                'Admin Notes': t.adminNotes || ''
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'GIS Requests');
+
+            const fileName = `GeoDesk_GIS_Requests_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+            showToast(`Exported ${records.length} records to Excel!`, "success");
+        };
+
+        window.exportToPDF = function() {
+            const selectedDataType = document.getElementById('pdf-datatype-filter').value;
+            let records = getFilteredTicketsForExport();
+
+            if (selectedDataType !== 'ALL') {
+                records = records.filter(t => t.dataType === selectedDataType);
+            }
+
+            if (records.length === 0) {
+                showToast(`No records found for "${selectedDataType}" to export.`, "info");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Report Header
+            doc.setFillColor(15, 23, 42); // Slate-900
+            doc.rect(0, 0, 297, 24, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            const reportTitle = selectedDataType === 'ALL' 
+                ? 'GeoDesk GIS Data Helpdesk — Summary Report (All Data Types)' 
+                : `GeoDesk GIS Data Helpdesk — ${selectedDataType} Report`;
+            doc.text(reportTitle, 14, 12);
+
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(203, 213, 225);
+            doc.text(`Generated on: ${new Date().toLocaleString()}   |   Status Filter: ${currentAdminFilter}   |   Data Type: ${selectedDataType}   |   Total Records: ${records.length}`, 14, 19);
+
+            // KPI Summary Strip
+            const openCount = records.filter(r => r.status === 'Open').length;
+            const progressCount = records.filter(r => r.status === 'In Progress').length;
+            const completedCount = records.filter(r => r.status === 'Completed').length;
+
+            doc.setTextColor(30, 41, 59);
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.text(`Summary Breakdown:   Total: ${records.length}    |    Open: ${openCount}    |    In Progress: ${progressCount}    |    Completed: ${completedCount}`, 14, 32);
+
+            // Data Table
+            const tableBody = records.map((t, idx) => [
+                idx + 1,
+                t.ticketCode,
+                t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '-',
+                t.name,
+                t.organization,
+                `${t.dataType}\n(${t.format})`,
+                t.studyArea,
+                t.priority,
+                t.status,
+                t.deliveryDate || '-'
+            ]);
+
+            doc.autoTable({
+                startY: 37,
+                head: [['#', 'Ticket ID', 'Date Submitted', 'Requester', 'Estate Name', 'Layer & Format', 'Request Information', 'Priority', 'Status', 'Delivery Date']],
+                body: tableBody,
+                theme: 'grid',
+                styles: { fontSize: 8, cellPadding: 2.5, textColor: [30, 41, 59] },
+                headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold' },
+                alternateRowStyles: { fillColor: [248, 250, 252] },
+                columnStyles: {
+                    0: { cellWidth: 8 },
+                    1: { cellWidth: 20, fontStyle: 'bold' },
+                    2: { cellWidth: 20 },
+                    3: { cellWidth: 28 },
+                    4: { cellWidth: 30 },
+                    5: { cellWidth: 36 },
+                    6: { cellWidth: 48 },
+                    7: { cellWidth: 16 },
+                    8: { cellWidth: 20, fontStyle: 'bold' },
+                    9: { cellWidth: 23 }
+                }
+            });
+
+            const safeTypeSlug = selectedDataType === 'ALL' ? 'All_Types' : selectedDataType.replace(/[^a-zA-Z0-9]+/g, '_');
+            const fileName = `GeoDesk_GIS_${safeTypeSlug}_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+            doc.save(fileName);
+            showToast(`Exported ${selectedDataType} PDF Report (${records.length} records)!`, "success");
+        };
+
+        // HTML Sanitization Helper
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Boot App
+        window.addEventListener('DOMContentLoaded', () => {
+            if (isAdminLoggedIn) {
+                document.getElementById('admin-nav-label').textContent = 'Dashboard';
+            }
+            initSupabase();
+        });
+    </script>
+</body>
+</html>
